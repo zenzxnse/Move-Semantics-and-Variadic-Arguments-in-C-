@@ -1,0 +1,75 @@
+= 16. C-Style va_args and Why to Avoid Them
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/16_c_varargs` (source: `src/16_c_varargs.cpp`).
+
+C-style variadic functions, the `...` with `<cstdarg>`, are the older way to take a
+variable number of arguments. They are how `printf` works. In C++ they are almost
+always the wrong choice, and seeing how they work shows exactly why.
+
+== How they work
+
+A C variadic function declares `...` as its last parameter and walks the arguments
+at runtime with `va_list`, `va_start`, `va_arg`, and `va_end`:
+
+[source,cpp]
+----
+int sum_c(int count, ...) {
+    va_list ap;
+    va_start(ap, count);             // begin after the named parameter
+    long total = 0;
+    for (int i = 0; i < count; ++i)
+        total += va_arg(ap, int);    // read the next argument AS an int, on faith
+    va_end(ap);
+    return static_cast<int>(total);
+}
+----
+
+The caller must pass the count, and `va_arg` is *told* the type to read. Nothing is
+checked.
+
+== Why they are unsafe
+
+Every one of these failures is invisible to the compiler:
+
+* You must pass the count (or a sentinel) yourself. A wrong count reads past the
+  arguments, which is undefined behavior.
+* `va_arg(ap, int)` trusts you about the type. Pass a `double` where it expects an
+  `int` and you get garbage or a crash.
+* Passing a non-trivial class such as `std::string` through `...` is undefined
+  behavior in general.
+* The infamous consequence is `printf`: `printf("%d", 3.0)` compiles but is
+  undefined behavior, because the format string promises an `int` while a `double`
+  is passed.
+
+The program contrasts `sum_c` with a variadic-template `sum_cpp` that needs no count
+and checks every type at compile time.
+
+== When C varargs are still acceptable
+
+[cols="2,3", options="header"]
+|===
+| Situation | Verdict
+
+| Calling an existing C API (`printf`, `open`) | fine, you must
+| Writing a function that must be callable from C | fine, the ABI requires it
+| New C++ code where you control both sides | use a variadic template instead
+| Formatted output | use `std::format` (C++20), not `printf`-style varargs
+|===
+
+[NOTE]
+====
+`std::format` (C++20) is the headline replacement: `printf`-style formatting with
+full type safety, support for user-defined types, and format-string errors caught at
+compile time. Whenever you reach for a `printf`-like interface in C++, reach for
+`std::format`.
+====
+
+== Where to go next
+
+* Next: link:17-advanced.adoc[17. std::invoke and the overloaded Idiom].
+* Previous: link:15-initializer-list.adoc[15. std::initializer_list]
+* Reference: link:18-glossary.adoc[18. Glossary]

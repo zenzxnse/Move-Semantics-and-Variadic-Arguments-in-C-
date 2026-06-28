@@ -1,0 +1,77 @@
+= 08. Forwarding References and Reference Collapsing
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/08_forwarding_references` (source: `src/08_forwarding_references.cpp`).
+
+The token `T&&` means two completely different things depending on context, and the
+difference is the key to perfect forwarding. This doc explains both meanings and the
+rule that makes one of them work.
+
+== Two meanings of T&&
+
+* In a *non-deduced* context, such as `void f(std::string&& s)`, `&&` is a true
+  *rvalue reference*. It binds only to rvalues (temporaries).
+* In a *deduced* context, `template <class T> void f(T&& x)`, `T&&` is a *forwarding
+  reference* (also called a universal reference). It binds to anything, becoming an
+  lvalue reference for lvalue arguments and an rvalue reference for rvalues.
+
+The distinction is precise: `T&&` is a forwarding reference only when `T` is a
+template parameter being deduced for that exact parameter. `std::string&&` is not
+(no deduction); `std::vector<T>&&` is not (T is not deduced at the top level).
+
+== Reference collapsing: the rule behind it
+
+How can one parameter `T&&` become both an lvalue reference and an rvalue reference?
+Through *reference collapsing*. When template deduction produces a reference to a
+reference, the two collapse into one by a single rule, "an lvalue reference wins":
+
+[listing]
+----
+   T&   &    ->  T&
+   T&   &&   ->  T&
+   T&&  &    ->  T&
+   T&&  &&   ->  T&&
+----
+
+So for a forwarding reference `T&&`:
+
+* pass an *lvalue* and `T` deduces to `U&`, giving `U& &&` which collapses to `U&`,
+  an lvalue reference;
+* pass an *rvalue* and `T` deduces to `U`, giving plain `U&&`, an rvalue reference.
+
+That is the entire mechanism. One written parameter, two behaviors, chosen by what
+the caller passes.
+
+== What the program shows
+
+The demo's `inspect(T&& x)` reports whether `T` deduced to an lvalue reference or a
+plain type:
+
+[cols="2,2", options="header"]
+|===
+| Call | Result
+
+| `inspect(s)` (lvalue) | `T` is an lvalue reference, bound an lvalue
+| `inspect(std::string{})` (rvalue) | `T` is a plain type, bound an rvalue
+| `inspect(42)` (rvalue) | `T` is a plain type, bound an rvalue
+|===
+
+It then contrasts this with `only_rvalues(std::string&&)`, a non-deduced rvalue
+reference, which accepts temporaries but would reject an lvalue at compile time.
+
+[NOTE]
+====
+A forwarding reference binds to nearly everything, which makes a function template
+using one very greedy in overload resolution. That greediness is occasionally a
+problem (it can outcompete more specific overloads), and C++20 concepts are the
+usual way to constrain it. See link:19-going-further.adoc[doc 19].
+====
+
+== Where to go next
+
+* Next: link:09-perfect-forwarding.adoc[09. Perfect Forwarding and std::forward].
+* Previous: link:07-copy-elision.adoc[07. Copy Elision, RVO, NRVO]
+* Reference: link:18-glossary.adoc[18. Glossary]

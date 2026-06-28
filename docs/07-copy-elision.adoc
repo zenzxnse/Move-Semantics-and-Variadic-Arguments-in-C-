@@ -1,0 +1,70 @@
+= 07. Copy Elision, RVO, and NRVO
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/07_copy_elision` (source: `src/07_copy_elision.cpp`).
+
+Copy elision is the optimization that lets the compiler skip a copy or move
+entirely, constructing a result directly where it is needed. It is why returning a
+big object by value is cheap, and why wrapping a return in `std::move` is a mistake.
+
+== Three things to tell apart
+
+[cols="2,3", options="header"]
+|===
+| Term | Meaning
+
+| Guaranteed copy elision (C++17)
+| Returning a *prvalue* (an unnamed temporary) constructs it directly into the
+  destination. No copy, no move, not even an accessible one. Mandatory.
+
+| NRVO (named return value optimization)
+| Returning a *named local* may also be elided. Allowed but not guaranteed; when it
+  does not happen, the local is moved.
+
+| `return std::move(local)`
+| Forces a move and *disables* NRVO. Almost always slower. An anti-pattern.
+|===
+
+== What the program shows
+
+It instruments a `Tracker` that counts copies and moves, then constructs a result
+three ways:
+
+[cols="2,2", options="header"]
+|===
+| Return style | Measured cost
+
+| return a prvalue (`return Tracker();`) | 0 copies, 0 moves
+| return a named local (`return t;`) | 0 copies, 0 moves (NRVO)
+| `return std::move(t);` | 0 copies, 1 move (elision defeated)
+|===
+
+The first two cost nothing. Adding `std::move` to the return introduced a move the
+compiler would otherwise have removed. g++ even warns about it directly with
+`-Wpessimizing-move` and the advice "remove `std::move` call."
+
+[IMPORTANT]
+====
+Return locals plainly. `return t;` already lets the compiler move or, better, elide.
+`return std::move(t);` takes away the elision option and guarantees a move instead
+of possibly nothing. The only time you write `std::move` in a return is the rare
+case of returning a *member* or a *parameter* (not a local), where NRVO never
+applied anyway.
+====
+
+== Why this matters for the whole topic
+
+Copy elision is the reason "return by value" is the modern default for factory
+functions and the reason you rarely need to think about moves on returns at all. It
+quietly removes the very copies that move semantics was invented to cheapen, going
+one better by removing them outright. Understanding it is what stops people from
+sprinkling `std::move` everywhere and making their code slower.
+
+== Where to go next
+
+* Next: link:08-forwarding-references.adoc[08. Forwarding References].
+* Previous: link:06-move-only-types.adoc[06. Move-Only Types]
+* Reference: link:18-glossary.adoc[18. Glossary]

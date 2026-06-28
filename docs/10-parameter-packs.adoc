@@ -1,0 +1,79 @@
+= 10. Parameter Packs and Pack Expansion
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/10_parameter_packs` (source: `src/10_parameter_packs.cpp`).
+
+A variadic template takes any number of arguments through a *parameter pack*. This
+doc covers the syntax, how to count a pack, and the single most important mechanic,
+*pack expansion*, where the placement of `...` changes everything.
+
+== Declaring a pack
+
+[source,cpp]
+----
+template <class... Args>   // Args: a TEMPLATE parameter pack (zero or more types)
+void f(Args... args);      // args: a FUNCTION parameter pack (one value per type)
+----
+
+Read `class... Args` as "a pack of zero or more types, collectively named `Args`",
+and `Args... args` as "one parameter per type in `Args`, collectively named `args`".
+Two names are in play: `Args` for the types, `args` for the values. Calling the
+function is ordinary; the compiler bundles the arguments into the pack:
+
+[source,cpp]
+----
+f();              // Args is empty
+f(1);             // Args = {int}
+f(1, 2.0, "x");   // Args = {int, double, const char*}
+----
+
+== Counting a pack: sizeof...
+
+`sizeof...(Args)` or `sizeof...(args)` gives the number of elements as a
+compile-time constant. Note the `...` inside the parentheses; this is not ordinary
+`sizeof`.
+
+== Pack expansion: the core mechanic
+
+You cannot use a pack as a single value; you must *expand* it. Expansion writes a
+*pattern* containing the pack, followed by `...`. The pattern is repeated once per
+element, separated by commas. The pattern can be more than the bare pack name, and
+where you put the `...` matters enormously:
+
+[cols="2,3", options="header"]
+|===
+| Expansion (pack a, b, c) | Expands to
+
+| `args...` | `a, b, c`
+| `f(args)...` | `f(a), f(b), f(c)` (f called once per element)
+| `f(args...)` | `f(a, b, c)` (f called once with all)
+| `(args + 1)...` | `(a + 1), (b + 1), (c + 1)`
+| `std::forward<Args>(args)...` | `forward<A>(a), forward<B>(b), forward<C>(c)`
+|===
+
+The difference between rows two and three is the classic source of confusion:
+`f(args)...` calls `f` once for each element, while `f(args...)` calls `f` a single
+time with all elements. The program demonstrates both: `double_each` uses
+`doubler(args)...` to double each element, while `forward_all_to_sum` uses
+`sum3(args...)` to pass the whole pack into one call.
+
+Expansions are allowed wherever the language expects a comma-separated list:
+function-call arguments, braced initializers, template argument lists, and base-class
+lists.
+
+[TIP]
+====
+When an expansion confuses you, ask: "is the `...` *inside* the call's parentheses
+or *outside* the pattern?" `f(args...)` expands the arguments *into one call*;
+`f(args)...` repeats the *whole call* per element. Reading that boundary correctly
+resolves most pack puzzles.
+====
+
+== Where to go next
+
+* Next: link:11-fold-expressions.adoc[11. Fold Expressions].
+* Previous: link:09-perfect-forwarding.adoc[09. Perfect Forwarding]
+* Reference: link:18-glossary.adoc[18. Glossary]

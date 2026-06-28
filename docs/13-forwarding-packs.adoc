@@ -1,0 +1,80 @@
+= 13. Variadic Perfect Forwarding
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/13_forwarding_packs` (source: `src/13_forwarding_packs.cpp`).
+
+This is where the two halves of the guide meet. A wrapper takes any number of
+arguments and passes them onward with each one's value category intact, so movable
+temporaries stay movable and nothing is copied unnecessarily. It is the single most
+important pattern in modern generic C++.
+
+== The shape
+
+[source,cpp]
+----
+template <class... Args>
+... wrapper(Args&&... args) {              // a pack of forwarding references
+    target(std::forward<Args>(args)...);  // forward each element
+}
+----
+
+Two pieces, both from earlier docs, combine here:
+
+* `Args&&... args` is a pack of *forwarding references*
+  (link:08-forwarding-references.adoc[doc 08]), so each argument keeps its
+  lvalue-ness or rvalue-ness.
+* `std::forward<Args>(args)...` expands the *forwarding pattern* once per element:
++
+[listing]
+----
+   std::forward<Args>(args)...
+   becomes
+   std::forward<A0>(arg0), std::forward<A1>(arg1), std::forward<A2>(arg2)
+----
++
+restoring each argument's original category as it passes into `target`.
+
+== What the program shows
+
+It builds a `make_unique`-style factory and calls it with a mix of an lvalue and a
+temporary:
+
+[source,cpp]
+----
+auto p = my_make_unique<Pair>(lvalue, Tracked("temp"));
+----
+
+The instrumented output shows the named `lvalue` being COPIED into its slot while
+the temporary is MOVED, which is exactly correct forwarding: each argument is passed
+on as what it was. A second example forwards a pack into a vector's `emplace_back`.
+
+== Where you already rely on this
+
+[cols="1,2", options="header"]
+|===
+| Facility | What it forwards
+
+| `std::make_unique<T>(args...)`, `std::make_shared` | constructor arguments to `T`
+| `vec.emplace_back(args...)` | arguments to build an element in place
+| `std::thread`, `std::async` | a callable plus its arguments
+| a thread pool's `submit(f, args...)` | the task and its arguments
+|===
+
+[IMPORTANT]
+====
+The exact spelling matters. It must be `Args&&... args` in the parameter list and
+`std::forward<Args>(args)...` at the call. Writing `Args... args` (by value) copies
+everything; writing `std::move` instead of `std::forward` would wrongly move even
+lvalue arguments. The forwarding-reference pack plus the forwarded expansion is the
+whole recipe, and it is worth memorizing as a unit.
+====
+
+== Where to go next
+
+* Next: link:14-variadic-classes-and-tuples.adoc[14. Variadic Class Templates and
+  Tuples].
+* Previous: link:12-pack-recursion.adoc[12. Processing Packs by Recursion]
+* Reference: link:18-glossary.adoc[18. Glossary]

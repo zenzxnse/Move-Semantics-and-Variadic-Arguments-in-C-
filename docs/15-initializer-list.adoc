@@ -1,0 +1,68 @@
+= 15. std::initializer_list and the Brace Gotcha
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/15_initializer_list` (source: `src/15_initializer_list.cpp`).
+
+`std::initializer_list<T>` is the lighter alternative to a variadic template when
+all the arguments share *one* type. It is what makes brace lists like `{1, 2, 3}`
+work, and a constructor taking `std::initializer_list<T>` accepts any number of `T`
+values.
+
+== When to prefer it
+
+A variadic template accepts mixed types and forwards perfectly, but it is heavier:
+it instantiates a new function per type combination and lives entirely in headers.
+When the arguments are all the same type and you only need to read them, an
+`initializer_list` is simpler and faster to compile:
+
+[source,cpp]
+----
+int sum(std::initializer_list<int> xs) {       // homogeneous, iterable
+    return std::accumulate(xs.begin(), xs.end(), 0);
+}
+----
+
+Its limits are the flip side of its simplicity: every element must be the same type,
+and the elements are `const`, so you cannot move out of an `initializer_list`.
+
+[cols="2,2", options="header"]
+|===
+| Need | Choose
+
+| Many arguments, all one type, read-only | `std::initializer_list<T>`
+| Mixed types, or perfect forwarding | a variadic template
+|===
+
+== The brace gotcha
+
+Here is the notorious trap. When a type has an `initializer_list` constructor, brace
+initialization `{}` will *prefer* it, which can hijack the constructor you meant to
+call. The program shows it with `std::vector<int>`:
+
+[source,cpp]
+----
+std::vector<int> a(3, 7);  // () : three copies of 7   -> [7, 7, 7]
+std::vector<int> b{3, 7};  // {} : the initializer_list -> [3, 7]
+----
+
+`a` is "three sevens" (the count-and-value constructor), but `b` is the two-element
+list `3, 7`, because `vector`'s `initializer_list` constructor wins for braces. Same
+type, two punctuation marks, completely different results.
+
+[WARNING]
+====
+When a type has an `initializer_list` constructor, choose `()` versus `{}`
+deliberately. Use `{}` when you mean a list of elements, and `()` when you mean to
+call a specific constructor (like "size and fill value"). This is the one place
+where the modern advice "always use braces" backfires, so know the exception.
+====
+
+== Where to go next
+
+* Next: link:16-c-varargs.adoc[16. C-Style va_args].
+* Previous: link:14-variadic-classes-and-tuples.adoc[14. Variadic Class Templates
+  and Tuples]
+* Reference: link:18-glossary.adoc[18. Glossary]

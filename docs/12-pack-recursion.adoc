@@ -1,0 +1,75 @@
+= 12. Processing Packs by Recursion
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/12_pack_recursion` (source: `src/12_pack_recursion.cpp`).
+
+Fold expressions combine a pack uniformly. But sometimes you must treat the first
+element differently from the rest, process the types one at a time, or stop early.
+For that you peel the pack apart with recursion: split it into a head and a tail,
+handle the head, recurse on the tail.
+
+== Classic style: two overloads
+
+The pre-C++17 technique uses a base-case overload to stop the recursion and a
+recursive overload that handles the first argument and recurses on the rest:
+
+[source,cpp]
+----
+void print() { std::cout << '\n'; }                      // base case
+
+template <class First, class... Rest>
+void print(const First& first, const Rest&... rest) {
+    std::cout << first;
+    print(rest...);                                      // recurse on the tail
+}
+----
+
+Each call splits the pack into a head (`first`) and a tail (`rest...`), shrinking it
+by one until it is empty and the base case runs.
+
+== Modern style: if constexpr
+
+C++17's `if constexpr` removes the need for a separate base-case overload by
+compiling the recursive branch only while the pack is non-empty:
+
+[source,cpp]
+----
+template <class First, class... Rest>
+void print(const First& first, const Rest&... rest) {
+    std::cout << first;
+    if constexpr (sizeof...(rest) > 0) {                 // checked at compile time
+        std::cout << ", ";
+        print(rest...);
+    } else {
+        std::cout << '\n';
+    }
+}
+----
+
+Because the condition is a compile-time constant, the compiler discards the
+unused branch entirely, so when `rest` is empty there is no recursive call to
+resolve. The program runs both styles and a third example, `labelled`, that tags the
+*head* of the pack differently from the tail, the case where recursion is genuinely
+needed and a fold would not do.
+
+== Recursion or fold?
+
+[cols="2,2", options="header"]
+|===
+| Situation | Use
+
+| Combine the pack uniformly (sum, all, concat, print each) | a fold
+| Treat the head differently, or handle types one at a time, or stop early | recursion
+|===
+
+Prefer a fold when it fits, since it is shorter and compiles faster; reach for
+recursion (ideally with `if constexpr`) when the elements are handled positionally.
+
+== Where to go next
+
+* Next: link:13-forwarding-packs.adoc[13. Variadic Perfect Forwarding].
+* Previous: link:11-fold-expressions.adoc[11. Fold Expressions]
+* Reference: link:18-glossary.adoc[18. Glossary]

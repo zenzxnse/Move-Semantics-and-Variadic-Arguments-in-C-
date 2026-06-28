@@ -1,0 +1,78 @@
+= 17. std::invoke and the overloaded Idiom
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/17_advanced` (source: `src/17_advanced.cpp`).
+
+A short capstone of two advanced pack techniques you will meet in real code. Both
+are everyday uses of parameter packs that pull the earlier ideas together.
+
+== std::invoke: call anything uniformly
+
+`std::invoke(f, args...)` is the one uniform way to "call any callable" with a
+forwarded pack of arguments. It handles every kind of callable C++ has: a free
+function, a lambda, a function object, a member function, even a pointer to member
+data. Generic machinery like `std::thread`, `std::async`, and `std::apply` uses it
+internally so they can accept all of these without special cases.
+
+[source,cpp]
+----
+template <class F, class... Args>
+decltype(auto) call(F&& f, Args&&... args) {
+    return std::invoke(std::forward<F>(f), std::forward<Args>(args)...);
+}
+----
+
+Note `decltype(auto)` as the return type: it perfectly preserves the called
+function's return type, including references, which a plain `auto` would strip. The
+program calls a free function, a lambda, and a member function through this one
+wrapper.
+
+== The overloaded idiom: a callable made of lambdas
+
+The second technique builds a single object that is callable with several different
+argument types, by inheriting from a pack of lambdas and pulling in all of their
+`operator()` with a *variadic using-declaration*:
+
+[source,cpp]
+----
+template <class... Ts>
+struct overloaded : Ts... {
+    using Ts::operator()...;   // bring in every base lambda's operator()
+};
+template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>; // deduction guide
+----
+
+Three pieces combine: inheriting from a pack (`: Ts...`), a *variadic
+using-declaration* (`using Ts::operator()...`) that exposes each base's call
+operator, and a deduction guide so you can write `overloaded{lambda1, lambda2}`. The
+result is the standard way to write an inline visitor for `std::variant`:
+
+[source,cpp]
+----
+auto show = overloaded{
+    [](int i)                { /* ... */ },
+    [](double d)             { /* ... */ },
+    [](const std::string& s) { /* ... */ },
+};
+std::visit(show, some_variant);   // dispatches to the matching lambda
+----
+
+The program visits a `std::variant<int, double, std::string>` holding each
+alternative in turn, and the right lambda handles each.
+
+[NOTE]
+====
+The overloaded idiom is worth recognizing because it appears constantly in code that
+uses `std::variant`, and it is a compact showcase of three pack features at once:
+pack inheritance, the variadic using-declaration, and class-template argument
+deduction via a guide.
+====
+
+== Where to go next
+
+* Reference: link:18-glossary.adoc[18. Glossary]
+* Advanced topics and exercises: link:19-going-further.adoc[19. Going Further]
+* Previous: link:16-c-varargs.adoc[16. C-Style va_args]

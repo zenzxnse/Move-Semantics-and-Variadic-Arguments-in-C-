@@ -1,0 +1,14 @@
+# Compiled binaries
+/bin/
+
+# Object files and stray builds
+*.o
+*.obj
+a.out
+
+# Editor and OS noise
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store

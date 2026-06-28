@@ -1,0 +1,81 @@
+= 01. Value Categories: lvalue, rvalue, xvalue
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/01_value_categories` (source: `src/01_value_categories.cpp`).
+
+Everything about moving and forwarding rests on *value categories*: the compiler's
+classification of every expression. You only need the working distinction to begin,
+but seeing the full picture once removes a lot of later confusion.
+
+== The working distinction
+
+* An *lvalue* is an expression with a name and a stable identity: a variable, a
+  reference, an array element. You can take its address, and it usually lives on
+  past the current expression.
+* An *rvalue* is a temporary without a stable identity: a literal like `42`, the
+  result of `a + b`, a function returning by value. It is about to disappear.
+
+The intuition that drives move semantics: an lvalue is something you might still
+use, so it must not be silently gutted; an rvalue is a temporary nobody will look
+at again, so its insides are free to steal.
+
+== The full taxonomy
+
+C++ refines this into three leaf categories. You do not use these names daily, but
+they explain the edge cases:
+
+[listing]
+----
+        expression
+          |
+          +-- glvalue (has identity)
+          |     +-- lvalue   : a named, addressable thing
+          |     +-- xvalue   : an "expiring" value (the result of std::move)
+          |
+          +-- rvalue (may be moved from)
+                +-- xvalue   : an xvalue is BOTH glvalue and rvalue
+                +-- prvalue  : a pure temporary (a literal, a + b, a by-value return)
+----
+
+The key additions: a *prvalue* is a pure temporary, and an *xvalue* is a named
+object that has been marked as expiring (which is exactly what `std::move`
+produces). Both prvalues and xvalues are rvalues, so both can bind to an rvalue
+reference and trigger a move.
+
+== What the program shows
+
+The demo has two overloads, one taking `const int&` (an lvalue reference) and one
+taking `int&&` (an rvalue reference), and reports which one each expression binds
+to:
+
+[cols="2,1", options="header"]
+|===
+| Expression | Binds as
+
+| `x` (a variable) | lvalue
+| `42`, `x + 1` | rvalue (prvalue)
+| a by-value function return | rvalue (prvalue)
+| a function returning `int&` | lvalue
+| `std::move(x)` | rvalue (xvalue)
+|===
+
+== Two facts worth fixing now
+
+. *`std::move(x)` does not move `x`.* It only changes the expression's category to
+  rvalue. The program prints `x` afterward and it is unchanged. The actual moving
+  happens later, in a move constructor, and only if one is invoked.
+. *A named rvalue reference is itself an lvalue.* Inside `void f(int&& r)`, the
+  parameter `r` has a name, so using `r` binds to the lvalue overload. This is the
+  single most important subtlety in the whole topic, because it is why `std::move`
+  and `std::forward` exist: to turn a named reference back into an rvalue when you
+  actually want to move from it. The program demonstrates this with a named
+  `int&& rr`.
+
+== Where to go next
+
+* Next: link:02-move-semantics.adoc[02. Move Semantics], putting rvalues to work.
+* Previous: link:00-overview.adoc[00. Overview]
+* Reference: link:18-glossary.adoc[18. Glossary]

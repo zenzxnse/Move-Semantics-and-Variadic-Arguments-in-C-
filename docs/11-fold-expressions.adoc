@@ -1,0 +1,71 @@
+= 11. Fold Expressions
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/11_fold_expressions` (source: `src/11_fold_expressions.cpp`).
+
+Fold expressions (C++17) collapse a parameter pack with a binary operator in a
+single expression, with no recursion and no base case. They are the modern default
+for combining a pack into one value or running one action per element.
+
+== The four shapes
+
+[cols="2,2,2", options="header"]
+|===
+| Form | Syntax | Expands to (pack a, b, c)
+
+| Unary right fold | `(pack op ...)` | `a op (b op c)`
+| Unary left fold | `(... op pack)` | `(a op b) op c`
+| Binary right fold | `(pack op ... op init)` | `a op (b op (c op init))`
+| Binary left fold | `(init op ... op pack)` | `((init op a) op b) op c`
+|===
+
+[source,cpp]
+----
+template <class... Args> auto sum(Args... a)      { return (a + ...); }      // unary
+template <class... Args> auto sum0(Args... a)     { return (a + ... + 0); }  // binary + init
+template <class... Args> bool all(Args... a)      { return (a && ...); }     // logical
+----
+
+== The empty-pack rule
+
+A unary fold over an *empty* pack is only valid for three operators: `&&` (yields
+true), `||` (yields false), and the comma operator (yields nothing). For everything
+else, an empty pack is an error. The binary form fixes this by supplying an initial
+value: `(a + ... + 0)` returns `0` for an empty pack. The program confirms
+`sum_or_zero()` with no arguments returns `0`.
+
+== The comma fold idiom
+
+Folding over the comma operator runs a side effect once per element. This is how you
+"loop over" a pack to print, push, or accumulate:
+
+[source,cpp]
+----
+template <class... Args>
+void print_each(const Args&... args) {
+    ((std::cout << args << ' '), ...);   // evaluate the print once per element
+    std::cout << '\n';
+}
+----
+
+Read `((std::cout << args << ' '), ...)` as "evaluate this expression for each
+element, left to right." The program also uses a comma fold to build a string by
+appending each argument's formatted form. This single line replaces what used to
+require a recursive helper with a base case.
+
+[NOTE]
+====
+Fold expressions handle the case where every element is treated *the same way*. When
+you need to treat the first element differently, process types one at a time, or stop
+early, you need recursion instead, which is link:12-pack-recursion.adoc[the next
+doc].
+====
+
+== Where to go next
+
+* Next: link:12-pack-recursion.adoc[12. Processing Packs by Recursion].
+* Previous: link:10-parameter-packs.adoc[10. Parameter Packs]
+* Reference: link:18-glossary.adoc[18. Glossary]

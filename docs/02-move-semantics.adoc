@@ -1,0 +1,73 @@
+= 02. Move Semantics: Transfer Instead of Copy
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/02_move_semantics` (source: `src/02_move_semantics.cpp`).
+
+Move semantics lets one object take over another's resource instead of
+deep-copying it. When the source is a temporary about to be destroyed, copying is
+pure waste, and moving is the fix.
+
+== The problem
+
+Before C++11, passing or returning a heavy object by value copied it, even when the
+source was a temporary that would vanish an instant later. Copying a
+million-element vector allocates a new buffer and duplicates every element, then
+throws the original away. The temporary's buffer could simply have been handed
+over.
+
+Move semantics adds exactly that: transfer ownership of a resource (a heap buffer,
+a file handle, a socket) from one object to another, leaving the source empty,
+rather than duplicating. For that million-element vector, a move is a few pointer
+assignments instead of a million element copies.
+
+== How a class opts in
+
+A class supports moving by providing a *move constructor* and a *move assignment
+operator*, each taking an rvalue reference `T&&`:
+
+[source,cpp]
+----
+Noisy(Noisy&& o) noexcept : name_(std::move(o.name_)) { /* ... */ }
+Noisy& operator=(Noisy&& o) noexcept { name_ = std::move(o.name_); return *this; }
+----
+
+The pattern is always the same: copy the source's pointers and handles into `this`,
+then leave the source in a valid empty state so its destructor does no harm. The
+compiler calls these automatically whenever the source is an rvalue (a temporary,
+or something you marked with `std::move`).
+
+== What the program shows
+
+The demo instruments a `Noisy` class so every special operation announces itself,
+then triggers each case:
+
+[cols="2,1", options="header"]
+|===
+| Code | What runs
+
+| `Noisy c = a;` (a is an lvalue) | COPY
+| `Noisy d = std::move(a);` | MOVE
+| `Noisy e = Noisy("temp");` | constructed directly (elided, see doc 07)
+| `v.push_back(f);` | COPY
+| `v.push_back(std::move(f));` | MOVE
+|===
+
+Watching the COPY and MOVE lines appear is the fastest way to internalize when each
+happens: an lvalue source copies, an rvalue source moves.
+
+[NOTE]
+====
+Notice that `Noisy e = Noisy("temp")` prints only one construction, not a
+construction plus a move. That is *copy elision*, the compiler building the
+temporary directly into `e`. It is covered in link:07-copy-elision.adoc[doc 07];
+for now just note that the language often removes moves entirely.
+====
+
+== Where to go next
+
+* Next: link:03-rule-of-five.adoc[03. Rule of Zero, Three, and Five].
+* Previous: link:01-value-categories.adoc[01. Value Categories]
+* Reference: link:18-glossary.adoc[18. Glossary]

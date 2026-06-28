@@ -1,0 +1,121 @@
+= 19. Going Further: Critiques, Guidance, and Exercises
+:toc: left
+:toclevels: 2
+:icons: font
+
+This guide covers the core thoroughly. This final doc steps back: it weighs the
+costs of these features (when NOT to use them), points to the advanced corners that
+were introduced but not fully implemented, and offers graded exercises. Where a
+topic is only sketched, it says so.
+
+== Critiques: when not to reach for these tools
+
+=== Variadic templates have real costs
+
+. *Code bloat.* A variadic template generates a fresh function for every distinct
+  combination of argument types you call it with. Many type combinations means many
+  instantiations, growing the binary. Usually fine, occasionally significant in
+  size-constrained builds.
+. *Slower compilation.* Heavy template and pack use, especially deep recursion over
+  long packs, increases build times. Fold expressions and `if constexpr` help by
+  flattening recursion, but template-heavy code still costs more to compile.
+. *Difficult error messages.* A mistake deep inside a pack expansion can produce a
+  wall of diagnostics naming types you never wrote. C++20 concepts mitigate this.
+. *Header-only.* Like all templates, a variadic template must be defined where it is
+  used, so it lives in a header, affecting compile times and encapsulation.
+. *Overload greediness.* A forwarding-reference template matches almost any call,
+  which can let it outcompete more specific overloads you intended to win.
+
+Constrain a variadic template with C++20 *concepts* to fix the last two:
+
+[source,cpp]
+----
+#include <concepts>
+template <std::convertible_to<int>... Args>   // only ints-ish types accepted
+int sum_ints(Args... args) { return (args + ... + 0); }
+----
+
+=== Move semantics is easy to over-apply
+
+* Do not write `std::move` on a return statement; it disables copy elision
+  (link:07-copy-elision.adoc[doc 07]).
+* Do not move from something you still need, or from a `const` (it silently copies).
+* Do not write the Rule of Five out of habit. Aim for the Rule of Zero
+  (link:03-rule-of-five.adoc[doc 03]); hand-written special members are a smell to
+  justify, not a default.
+
+=== Prefer the simplest tool that fits
+
+[cols="2,3", options="header"]
+|===
+| You want to | Prefer
+
+| Accept many arguments of the *same* type | `std::initializer_list` or a container
+  parameter, not a variadic template
+| Combine a pack into one value | a fold expression, not recursion
+| Return a big local by value | plain `return local;`, not `std::move`
+| Own one raw resource | a smart pointer (Rule of Zero), not five hand-written members
+| A `printf`-style interface | `std::format`, not `va_args`
+|===
+
+== Topics introduced but not fully implemented
+
+* *Concepts and requires-clauses (C++20)* constrain templates and packs, giving
+  clearer errors and controlled overloading. This guide shows only the smallest
+  example; the constraint system is a large topic worth its own study.
+* *`std::tuple` internals* beyond iteration: structured bindings, `std::tie`,
+  `std::tuple_cat`, and how `get` works by index and by type.
+* *`std::variant` and `std::visit`* in depth, of which the overloaded idiom
+  (link:17-advanced.adoc[doc 17]) is just the visitor surface.
+* *Lambda mechanics* that interact with moves: init-capture (`[x = std::move(x)]`)
+  to move a value into a lambda, and generic lambdas (`auto` parameters) which are
+  themselves templates.
+* *`[[no_unique_address]]` (C++20)*, which lets empty members take no space, relevant
+  when building tuple-like and policy-based types.
+* *Allocator-aware and `noexcept`-correct* move operations in library-grade code,
+  where move and swap interact with exception guarantees in subtle ways.
+* *`std::move_if_noexcept`*, the helper containers use to decide between moving and
+  copying during reallocation, which is the mechanism behind
+  link:05-noexcept-and-containers.adoc[doc 05].
+
+== Exercises, roughly in order of difficulty
+
+1. *Instrument and observe.* Add a `Tracked` member to a class of your own and watch
+   which operations run when you copy, move, and return it by value. Confirm the
+   copy-elision results from link:07-copy-elision.adoc[doc 07] on your compiler.
+
+2. *Rule of Five to Rule of Zero.* Take the raw-buffer `Buffer` from
+   link:03-rule-of-five.adoc[doc 03] and rewrite it to hold a
+   `std::unique_ptr<int[]>`, deleting all five special members. Verify it still
+   copies (you will need to add a copy that deep-copies) and moves correctly.
+
+3. *Write your own forward.* Reimplement `std::forward` and a variadic
+   `my_make_unique`, then prove with an instrumented type that lvalues are copied and
+   rvalues are moved through it.
+
+4. *Fold practice.* Using only fold expressions, write: `min_of(args...)`,
+   `count_truthy(args...)`, and a `print_csv(args...)` that comma-separates without a
+   trailing comma. (The last one is a good puzzle.)
+
+5. *Pack recursion.* Write `nth<index>(args...)` that returns the element at a
+   compile-time index from a pack, using `if constexpr` recursion.
+
+6. *Tuple iteration.* Write a generic `for_each_in_tuple(tuple, fn)` that calls `fn`
+   on each element, using `std::index_sequence`. Then rewrite it with `std::apply`.
+
+7. *Constrain it.* Add a C++20 concept to one of your variadic templates so it accepts
+   only the types you intend, and observe how the error message improves when you
+   violate it.
+
+8. *A tiny factory.* Build a `make<T>(args...)` that perfectly forwards to `T`'s
+   constructor, then extend it to log the number of arguments with `sizeof...` before
+   constructing. This combines forwarding, packs, and `sizeof...` in one place.
+
+== Where to go next
+
+* Back to the start: link:00-overview.adoc[00. Overview] or the
+  link:../README.adoc[README].
+* Reference: link:18-glossary.adoc[18. Glossary].
+* The authoritative references for the fine print are cppreference.com and the books
+  "Effective Modern C++" (Scott Meyers, especially its chapters on rvalue references,
+  moving, and forwarding) and the C++ standard itself for the exact rules.

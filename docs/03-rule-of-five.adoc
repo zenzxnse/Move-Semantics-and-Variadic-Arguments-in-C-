@@ -1,0 +1,90 @@
+= 03. The Rule of Zero, Three, and Five
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/03_rule_of_five` (source: `src/03_rule_of_five.cpp`).
+
+These rules tell you which of the five *special member functions* a class should
+define. They are foundational, so learn them as a set. The five are: destructor,
+copy constructor, copy assignment, move constructor, move assignment.
+
+== Rule of Three (C++98 era)
+
+If a class needs a custom destructor, copy constructor, or copy assignment, it
+almost certainly needs all three. Needing one usually means the class manages a raw
+resource, and managing that correctly requires controlling how the object is
+destroyed, copied, and assigned. Define one and forget the others and you get
+double frees or leaks.
+
+== Rule of Five (C++11)
+
+Once moves exist, the trio becomes five. If you write any one of the five, consider
+all five, because declaring some of them changes whether the compiler generates the
+others. The program shows a complete `Buffer` class that owns a raw `int[]` and
+implements all five, using the copy-and-swap idiom for clean copy assignment.
+
+[source,cpp]
+----
+~Buffer();                              // 1 destructor
+Buffer(const Buffer&);                  // 2 copy constructor
+Buffer& operator=(const Buffer&);       // 3 copy assignment
+Buffer(Buffer&&) noexcept;              // 4 move constructor
+Buffer& operator=(Buffer&&) noexcept;   // 5 move assignment
+----
+
+== Rule of Zero (the one to aim for)
+
+The best number of special members to write is *zero*. If every member of your
+class already manages its own resource (`std::string`, `std::vector`,
+`std::unique_ptr`, `std::shared_ptr`), then the compiler-generated destructor, copy,
+and move operations are all correct automatically, and you write none. The program
+shows a `BufferZero` that holds a `std::vector<int>` and declares nothing, yet
+copies and moves correctly.
+
+[source,cpp]
+----
+class BufferZero {
+    std::vector<int> data_;   // manages its own buffer; copy and move included
+};                            // no special members written: defaults are correct
+----
+
+[TIP]
+====
+Reach for the Rule of Five only when you genuinely own a raw resource: a bare
+`new`, a C `FILE*`, an OS socket. In modern C++ that is rare, because smart
+pointers and containers already encapsulate those. Prefer the Rule of Zero, and
+treat a hand-written set of five as something to justify. A class wrapping exactly
+one raw resource is often better as a `std::unique_ptr` with a custom deleter,
+which drops you back to Rule of Zero.
+====
+
+== The generation rules that trip people up
+
+The compiler's willingness to generate special members depends on what you declare,
+and the interactions are easy to forget:
+
+[cols="2,3", options="header"]
+|===
+| If you declare | Then
+
+| a destructor or any copy operation
+| the *move* operations are NOT generated; the class silently falls back to copying
+
+| a move operation
+| the *copy* operations are deleted (the class becomes move-only unless you add them)
+
+| nothing (Rule of Zero)
+| all five are generated correctly, based on the members
+|===
+
+Use `=default` to explicitly request the compiler's version of a member, and
+`=delete` to forbid one (deleting the copy operations is how you make a move-only
+type, see link:06-move-only-types.adoc[doc 06]).
+
+== Where to go next
+
+* Next: link:04-std-move.adoc[04. std::move Is Only a Cast].
+* Previous: link:02-move-semantics.adoc[02. Move Semantics]
+* Reference: link:18-glossary.adoc[18. Glossary]

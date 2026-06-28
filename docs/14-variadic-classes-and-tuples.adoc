@@ -1,0 +1,80 @@
+= 14. Variadic Class Templates and Tuples
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/14_variadic_classes_and_tuples` (source: `src/14_variadic_classes_and_tuples.cpp`).
+
+Parameter packs are not only for functions. A *class* template can take a pack too,
+which is how `std::tuple`, `std::variant`, and other heterogeneous types are built.
+This doc shows a variadic class and, more usefully, how to iterate over a pack of
+values, which packs do not let you do directly.
+
+== A variadic class template
+
+[source,cpp]
+----
+template <class... Ts>
+struct Bundle {
+    std::tuple<Ts...> items;                  // expand the pack as tuple's arguments
+    static constexpr std::size_t size = sizeof...(Ts);
+    explicit Bundle(Ts... vs) : items(std::move(vs)...) {}
+};
+----
+
+`Bundle<int, double, std::string>` stores one of each, holding them in a
+`std::tuple<Ts...>`. The pack is expanded as the tuple's type arguments, and again
+in the constructor's initializer.
+
+== Iterating a pack: index_sequence
+
+A pack has no built-in loop, and a `std::tuple`'s element types differ, so you
+cannot write an ordinary `for`. The standard trick is `std::index_sequence`: the
+library generates the compile-time sequence `0, 1, ..., N-1`, and expanding a pattern
+over those indices touches each element:
+
+[source,cpp]
+----
+template <class Tuple, std::size_t... I>
+void print_impl(const Tuple& t, std::index_sequence<I...>) {
+    ((std::cout << std::get<I>(t) << ' '), ...);   // get<0>, get<1>, ... via a fold
+}
+
+template <class... Ts>
+void print(const std::tuple<Ts...>& t) {
+    print_impl(t, std::index_sequence_for<Ts...>{}); // makes 0..N-1
+}
+----
+
+The `I...` pack of indices is expanded inside a comma fold, so `std::get<I>(t)` is
+evaluated for each index in turn. This index-sequence pattern is the standard way to
+walk a heterogeneous tuple.
+
+== Unpacking a tuple into a call: std::apply
+
+`std::apply` takes a function and a tuple and calls the function with the tuple's
+elements as arguments, unpacking them for you:
+
+[source,cpp]
+----
+std::tuple<int, int, int> nums{10, 20, 30};
+int total = std::apply(add3, nums);   // calls add3(10, 20, 30)
+----
+
+The program runs all three: building a `Bundle`, printing two tuples with the
+index-sequence walker, and summing a tuple's contents with `std::apply`.
+
+[NOTE]
+====
+You rarely write the index-sequence dance by hand in everyday code, since
+`std::apply` and structured bindings cover most needs. But understanding it explains
+how the standard library iterates tuples internally, and it is the fallback when you
+need element indices, not just the values.
+====
+
+== Where to go next
+
+* Next: link:15-initializer-list.adoc[15. std::initializer_list].
+* Previous: link:13-forwarding-packs.adoc[13. Variadic Perfect Forwarding]
+* Reference: link:18-glossary.adoc[18. Glossary]

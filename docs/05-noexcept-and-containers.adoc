@@ -1,0 +1,57 @@
+= 05. noexcept Moves and Container Reallocation
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/05_noexcept_moves` (source: `src/05_noexcept_moves.cpp`).
+
+One word, `noexcept`, decides whether your carefully written move operations are
+actually used. It is one of the highest-value single words in C++.
+
+== Why a container cares
+
+When a `std::vector` grows past its capacity, it allocates a bigger buffer and
+relocates the existing elements into it. It would like to *move* them, since moving
+is cheap. But it will only do so if the element's move constructor is declared
+`noexcept`. Otherwise it *copies* them instead.
+
+The reason is the *strong exception guarantee*. If the vector moved elements one by
+one and a move threw partway through, the old buffer would already be damaged (some
+elements moved out) and the operation could not be rolled back. Copying leaves the
+originals untouched until the new buffer is fully built, so a throw can be recovered
+from cleanly. A move constructor that might throw forces the vector to take the safe
+but slow path.
+
+== What the program shows
+
+It defines two near-identical types whose only difference is the word `noexcept` on
+the move constructor, then grows a vector of each and counts moves versus copies
+during the reallocations:
+
+[cols="2,2", options="header"]
+|===
+| Type | Behavior during reallocation
+
+| `GoodMove` (move ctor `noexcept`) | all moves, zero copies
+| `BadMove` (move ctor not `noexcept`) | falls back to copies
+|===
+
+The measured output makes the point starkly: same class, same usage, and the
+version missing `noexcept` copies its elements on every growth instead of moving
+them.
+
+[IMPORTANT]
+====
+Always mark your move constructor and move assignment `noexcept`. A move that
+genuinely cannot throw (the common case, since moving usually just swaps pointers)
+should say so, or the standard library will quietly refuse to use it where it
+matters most. This is the rare case where forgetting one keyword silently halves
+your performance.
+====
+
+== Where to go next
+
+* Next: link:06-move-only-types.adoc[06. Move-Only Types].
+* Previous: link:04-std-move.adoc[04. std::move Is Only a Cast]
+* Reference: link:18-glossary.adoc[18. Glossary]

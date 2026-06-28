@@ -1,0 +1,128 @@
+= 18. Glossary
+:toc: left
+:toclevels: 2
+:icons: font
+
+Every term used in this guide, defined briefly. Ordered alphabetically.
+
+[cols="1,3", options="header"]
+|===
+| Term | Meaning
+
+| Copy elision | A compiler optimization that skips a copy or move, constructing the
+  result directly in its destination.
+
+| decltype(auto) | A return-type specifier that deduces the exact type of the
+  returned expression, preserving references (unlike plain `auto`).
+
+| Fold expression | A C++17 construct that combines a parameter pack with a binary
+  operator in one expression, for example `(args + ...)`.
+
+| Forwarding reference | A `T&&` parameter where `T` is deduced. It binds to both
+  lvalues and rvalues, becoming the matching reference type. Also called a universal
+  reference.
+
+| Function parameter pack | The values side of a variadic template, declared
+  `Args... args`.
+
+| Guaranteed copy elision | The C++17 rule that returning or initializing from a
+  prvalue constructs it directly, with no move at all.
+
+| glvalue | An expression with identity (a location): either an lvalue or an xvalue.
+
+| initializer_list | `std::initializer_list<T>`, a lightweight homogeneous list
+  behind brace initialization like `{1, 2, 3}`.
+
+| lvalue | An expression with a name and a stable address; something you can still
+  use after the current expression.
+
+| Move assignment | `operator=(T&&)`, which releases the current resource and takes
+  the source's, leaving the source empty.
+
+| Move constructor | `T(T&&)`, which constructs by stealing the source's resource and
+  leaving the source empty.
+
+| Move-only type | A type whose copy operations are deleted, so it can be transferred
+  but not duplicated (for example `std::unique_ptr`, `std::thread`).
+
+| Move semantics | Transferring a resource from one object to another instead of
+  deep-copying it.
+
+| noexcept | A promise that a function will not throw. On a move operation it is what
+  lets containers move (rather than copy) elements during reallocation.
+
+| NRVO | Named return value optimization: eliding the move of a returned named local.
+  Allowed but not guaranteed.
+
+| overloaded idiom | A struct inheriting from a pack of lambdas with
+  `using Ts::operator()...`, producing one multi-type callable; used for variant
+  visitors.
+
+| Parameter pack | A template entity standing for zero or more types (template
+  parameter pack) or values (function parameter pack).
+
+| Pack expansion | Repeating a pattern containing a pack with `...`, once per element,
+  comma-separated.
+
+| Perfect forwarding | Passing an argument onward while preserving its value category,
+  using a forwarding reference plus `std::forward`.
+
+| prvalue | A pure temporary: a literal, an arithmetic result, a by-value return.
+
+| Reference collapsing | The rule that a reference to a reference becomes one
+  reference, with an lvalue reference winning; the basis of forwarding references.
+
+| Rule of Five | If a class defines any of destructor, copy ctor, copy assign, move
+  ctor, or move assign, it should consider all five.
+
+| Rule of Three | The pre-C++11 version: needing a custom destructor, copy ctor, or
+  copy assign implies needing all three.
+
+| Rule of Zero | The ideal: own no raw resource, so the compiler-generated special
+  members are all correct and you write none.
+
+| rvalue | A temporary that may be moved from: either a prvalue or an xvalue.
+
+| rvalue reference | `T&&` in a non-deduced context; binds only to rvalues.
+
+| sizeof... | An operator giving the number of elements in a parameter pack at compile
+  time.
+
+| Special member functions | The destructor and the copy and move constructors and
+  assignment operators.
+
+| std::apply | Calls a function with the elements of a tuple unpacked as its arguments.
+
+| std::forward | A conditional cast that restores an argument's original value category;
+  used in perfect forwarding.
+
+| std::index_sequence | A compile-time sequence `0..N-1` used to iterate tuples and
+  packs by index.
+
+| std::invoke | The uniform way to call any callable (function, lambda, member
+  function, member data) with given arguments.
+
+| std::move | A cast that turns an lvalue into an rvalue so a move operation is chosen;
+  it does not itself move anything.
+
+| Template parameter pack | The types side of a variadic template, declared
+  `class... Args`.
+
+| va_args | The C-style variadic mechanism (`<cstdarg>`, `va_list`); type-unsafe and
+  avoided in new C++ code.
+
+| Valid but unspecified | The state of a moved-from object: safe to assign or destroy,
+  but with unknown contents.
+
+| Variadic template | A template taking any number of arguments through a parameter
+  pack.
+
+| xvalue | An "expiring" value, such as the result of `std::move`; it is both a
+  glvalue and an rvalue.
+|===
+
+== Where to go next
+
+* Back to the start: link:00-overview.adoc[00. Overview] or the
+  link:../README.adoc[README].
+* Advanced topics and exercises: link:19-going-further.adoc[19. Going Further].

@@ -1,0 +1,60 @@
+= 06. Move-Only Types
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/06_move_only_types` (source: `src/06_move_only_types.cpp`).
+
+Some resources should never be copied: unique ownership of a heap allocation, an
+open file, a running thread, a network socket. Copying them is meaningless (who
+owns the one underlying thing?), so the type is made *move-only*: you can transfer
+it, but not duplicate it.
+
+== How to make a type move-only
+
+Delete the copy operations and provide the move operations:
+
+[source,cpp]
+----
+UniqueInt(const UniqueInt&)            = delete;  // no copying
+UniqueInt& operator=(const UniqueInt&) = delete;  // no copy-assign
+UniqueInt(UniqueInt&& o) noexcept;                // move: steal the resource
+UniqueInt& operator=(UniqueInt&& o) noexcept;     // move-assign
+----
+
+The program builds a tiny `UniqueInt` that uniquely owns one heap integer, a
+stand-in for `std::unique_ptr<int>`. Attempting to copy it would not compile; moving
+it transfers ownership and leaves the source empty.
+
+== The standard move-only types
+
+You already use move-only types constantly:
+
+[cols="1,2", options="header"]
+|===
+| Type | Why it is move-only
+
+| `std::unique_ptr<T>` | exactly one owner of the pointee
+| `std::thread` | one handle to one running thread
+| `std::future<T>` | one consumer of one result
+| `std::fstream` | one handle to one open file
+|===
+
+The program ends by moving a real `std::unique_ptr`, which behaves identically to
+the hand-built version: after the move the source is null.
+
+[NOTE]
+====
+Move-only types work smoothly with the standard containers, because containers move
+their elements rather than copying when they can. The program stores `UniqueInt`
+values in a `std::vector` and pushes them in with `std::move`. The one thing you
+cannot do is an operation that would require a copy, such as `std::vector` algorithms
+that copy, or passing the value by value when you still need it.
+====
+
+== Where to go next
+
+* Next: link:07-copy-elision.adoc[07. Copy Elision, RVO, NRVO].
+* Previous: link:05-noexcept-and-containers.adoc[05. noexcept Moves and Containers]
+* Reference: link:18-glossary.adoc[18. Glossary]

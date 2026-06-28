@@ -1,0 +1,142 @@
+= Move Semantics and Variadic Arguments in C++
+:toc: left
+:toclevels: 2
+:icons: font
+
+A hands-on, compile-and-run reference for two of the features that define modern
+C++: *move semantics* (transferring resources instead of copying them) and
+*variadic arguments* (functions and types that accept any number of arguments).
+Every concept is a small, tested C++23 program you run to watch it work, paired
+with a doc that explains it.
+
+== Who this is for
+
+You should be comfortable with everyday C++: classes, basic templates, references,
+and the standard containers. You do not need any prior exposure to rvalue
+references, perfect forwarding, or parameter packs. Where an idea is subtle
+(reference collapsing, copy elision, the brace-initialization gotcha), the doc for
+it slows down and proves the behavior with a program whose output you can read.
+
+== Why these two topics together
+
+They look unrelated, but they meet in one of the most important patterns in modern
+C++: *variadic perfect forwarding*, where a function template accepts any number of
+arguments and passes them onward without copying. That single pattern powers
+`std::make_unique`, `std::make_shared`, `emplace_back`, and a thread pool's
+`submit`. Understanding it needs both halves, move semantics (so you know what
+"without copying" means and how `std::forward` works) and variadic templates (so
+you know what a pack is and how it expands). The guide builds both, then unites
+them in `docs/13-forwarding-packs.adoc`.
+
+== Start here
+
+Read `docs/00-overview.adoc` first, then follow the numbered docs in order. Each doc
+names the program to run alongside it.
+
+== The learning path
+
+[cols="1,3,2", options="header"]
+|===
+| Doc | Topic | Program
+
+| `docs/00-overview.adoc` | Orientation and how to build | (this path)
+| `docs/01-value-categories.adoc` | Value categories: lvalue, rvalue, xvalue | `bin/01_value_categories`
+| `docs/02-move-semantics.adoc` | Move semantics: rvalue refs, move ctor/assign | `bin/02_move_semantics`
+| `docs/03-rule-of-five.adoc` | The Rule of Zero, Three, and Five | `bin/03_rule_of_five`
+| `docs/04-std-move.adoc` | std::move is only a cast | `bin/04_std_move_impl`
+| `docs/05-noexcept-and-containers.adoc` | noexcept moves and container reallocation | `bin/05_noexcept_moves`
+| `docs/06-move-only-types.adoc` | Move-only types | `bin/06_move_only_types`
+| `docs/07-copy-elision.adoc` | Copy elision, RVO, NRVO | `bin/07_copy_elision`
+| `docs/08-forwarding-references.adoc` | Forwarding references and reference collapsing | `bin/08_forwarding_references`
+| `docs/09-perfect-forwarding.adoc` | Perfect forwarding and std::forward | `bin/09_perfect_forwarding`
+| `docs/10-parameter-packs.adoc` | Parameter packs and pack expansion | `bin/10_parameter_packs`
+| `docs/11-fold-expressions.adoc` | Fold expressions | `bin/11_fold_expressions`
+| `docs/12-pack-recursion.adoc` | Processing packs by recursion | `bin/12_pack_recursion`
+| `docs/13-forwarding-packs.adoc` | Variadic perfect forwarding (the payoff) | `bin/13_forwarding_packs`
+| `docs/14-variadic-classes-and-tuples.adoc` | Variadic class templates and tuples | `bin/14_variadic_classes_and_tuples`
+| `docs/15-initializer-list.adoc` | std::initializer_list and the brace gotcha | `bin/15_initializer_list`
+| `docs/16-c-varargs.adoc` | C-style va_args and why to avoid them | `bin/16_c_varargs`
+| `docs/17-advanced.adoc` | std::invoke and the overloaded idiom | `bin/17_advanced`
+| `docs/18-glossary.adoc` | Glossary of every term | (reference)
+| `docs/19-going-further.adoc` | Critiques, when not to use, exercises | (reference)
+|===
+
+== What is covered
+
+The *move-semantics half* (docs 01 to 09): value categories; rvalue references and
+the move constructor and assignment; the Rule of Zero, Three, and Five and the
+special-member generation rules; `std::move` shown to be a cast (with its
+implementation); why move operations must be `noexcept` and what containers do
+without it; move-only types; copy elision, RVO, and NRVO; forwarding references and
+reference collapsing; and perfect forwarding with `std::forward` (also implemented
+from scratch).
+
+The *variadic half* (docs 10 to 17): parameter packs and the rules of pack
+expansion (including the `f(args)...` versus `f(args...)` distinction); fold
+expressions in all four forms; processing packs by recursion (classic and
+`if constexpr`); variadic perfect forwarding, the pattern that unites both halves;
+variadic class templates with `std::index_sequence` and `std::apply`;
+`std::initializer_list` and the brace-initialization gotcha; the older C-style
+`va_args` and why to avoid it; and a capstone on `std::invoke` and the overloaded
+idiom for variant visitors.
+
+Doc 19 steps back with honest critiques (when not to use these features),
+constraints via C++20 concepts, a list of advanced corners introduced but not fully
+implemented, and graded exercises.
+
+== Repository layout
+
+[listing]
+----
+cpp-move-semantics-and-variadics/
+  README.adoc        this file
+  Makefile           build all, run all, clean
+  .gitignore
+  src/               17 standalone, tested C++23 programs (01..17)
+  docs/              20 AsciiDoc lessons (00..19)
+  bin/               compiled programs (created by make; git-ignored)
+----
+
+== Building and running
+
+You need a C++23 compiler. From the repository root:
+
+[source,bash]
+----
+make            # compile every program into ./bin
+make run        # compile, then run each program in order with banners
+make clean      # delete ./bin
+----
+
+To build and run a single program, use the `g++` command line printed at the top of
+its source file, for example:
+
+[source,bash]
+----
+g++ -std=c++23 -O2 -Wall -Wextra -o bin/13_forwarding_packs src/13_forwarding_packs.cpp
+./bin/13_forwarding_packs
+----
+
+== Honest scope notes
+
+* Tested with *g++ 13.3* using `-std=c++23 -O2 -Wall -Wextra`. All 17 programs
+  compile with *zero warnings* and run as described in their docs.
+* g++ 13's library does not ship `<print>` (it arrived in g++ 14), so the programs
+  use `std::format` with `std::cout` rather than `std::print`. Everything else is
+  standard C++23.
+* Features are flagged by version throughout: move semantics and rvalue references
+  are *C++11*; fold expressions, `if constexpr`, and guaranteed copy elision are
+  *C++17*; concepts and `std::format` are *C++20*.
+* One program (`07_copy_elision`) deliberately triggers `-Wpessimizing-move` to
+  demonstrate the `return std::move(local)` anti-pattern, and silences that one
+  warning locally with a `#pragma` so the build stays clean. The doc explains why.
+* This is a teaching repository: the hand-written `my_move`, `my_forward`, and
+  `my_make_unique` exist to demystify the standard versions. Use the real
+  `std::move`, `std::forward`, and `std::make_unique` in actual code.
+
+== Where the topics continue
+
+The deeper standard-library uses of these ideas (move-only `std::thread`,
+`std::promise`, and `std::packaged_task`, and perfect forwarding inside a thread
+pool's `submit`) appear in the companion threads material. Doc 19 lists the advanced
+language corners worth studying next, along with references.

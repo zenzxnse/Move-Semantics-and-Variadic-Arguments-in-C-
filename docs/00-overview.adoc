@@ -1,0 +1,95 @@
+= 00. Overview: Move Semantics and Variadic Arguments in C++
+:toc: left
+:toclevels: 2
+:icons: font
+
+A hands-on, compile-and-run guide to two of the features that define modern C++:
+move semantics (transferring resources instead of copying them) and variadic
+arguments (functions and types that take any number of arguments). Every concept
+here is a small, tested C++23 program you run to watch it work, paired with a doc
+that explains the idea.
+
+== Who this is for
+
+You should be comfortable writing ordinary C++: classes, templates in their basic
+form, references, and the standard containers. You do not need prior exposure to
+rvalue references, perfect forwarding, or parameter packs. Where an idea is subtle
+(reference collapsing, copy elision, the brace-initialization gotcha), the doc for
+it slows down and shows the behavior with a program whose output proves the point.
+
+== Why these two topics, together
+
+They look unrelated, but they meet in one of the most important patterns in modern
+C++: *variadic perfect forwarding*, where a function template accepts any number of
+arguments and passes them onward without copying. That single pattern powers
+`std::make_unique`, `std::make_shared`, `emplace_back`, and a thread pool's
+`submit`. To understand it you need both halves: move semantics (so you know what
+"without copying" means and how `std::forward` works) and variadic templates (so
+you know what a pack is and how it expands). The guide builds both, then unites
+them in link:13-forwarding-packs.adoc[doc 13].
+
+== The learning path
+
+Read in order. Each doc names the program to run.
+
+[cols="1,2,1", options="header"]
+|===
+| Doc | Topic | Run this
+
+| link:01-value-categories.adoc[01] | Value categories (lvalue, rvalue, xvalue) | `bin/01_value_categories`
+| link:02-move-semantics.adoc[02] | Move semantics: rvalue refs, move ctor/assign | `bin/02_move_semantics`
+| link:03-rule-of-five.adoc[03] | Rule of Zero, Three, and Five | `bin/03_rule_of_five`
+| link:04-std-move.adoc[04] | std::move is only a cast (and its implementation) | `bin/04_std_move_impl`
+| link:05-noexcept-and-containers.adoc[05] | noexcept moves and container reallocation | `bin/05_noexcept_moves`
+| link:06-move-only-types.adoc[06] | Move-only types | `bin/06_move_only_types`
+| link:07-copy-elision.adoc[07] | Copy elision, RVO, NRVO | `bin/07_copy_elision`
+| link:08-forwarding-references.adoc[08] | Forwarding references and reference collapsing | `bin/08_forwarding_references`
+| link:09-perfect-forwarding.adoc[09] | Perfect forwarding and std::forward | `bin/09_perfect_forwarding`
+| link:10-parameter-packs.adoc[10] | Parameter packs and pack expansion | `bin/10_parameter_packs`
+| link:11-fold-expressions.adoc[11] | Fold expressions | `bin/11_fold_expressions`
+| link:12-pack-recursion.adoc[12] | Processing packs by recursion | `bin/12_pack_recursion`
+| link:13-forwarding-packs.adoc[13] | Variadic perfect forwarding | `bin/13_forwarding_packs`
+| link:14-variadic-classes-and-tuples.adoc[14] | Variadic class templates and tuples | `bin/14_variadic_classes_and_tuples`
+| link:15-initializer-list.adoc[15] | std::initializer_list and the brace gotcha | `bin/15_initializer_list`
+| link:16-c-varargs.adoc[16] | C-style va_args and why to avoid them | `bin/16_c_varargs`
+| link:17-advanced.adoc[17] | std::invoke and the overloaded idiom | `bin/17_advanced`
+| link:18-glossary.adoc[18] | Glossary | (reference)
+| link:19-going-further.adoc[19] | Going further and exercises | (reference)
+|===
+
+== The two ideas in one sentence each
+
+* *Move semantics*: when the source of a copy is a temporary about to be destroyed,
+  hand over its resource (its heap buffer, its handle) instead of duplicating it. An
+  rvalue reference `T&&` marks "a temporary you may steal from," and a move
+  constructor does the stealing.
+* *Variadic templates*: a single template can accept any number of arguments of any
+  types through a *parameter pack* (`class... Args`), which you *expand* with `...`
+  to use the arguments.
+
+== How to build and run
+
+You need a C++23 compiler; these were written and tested with g++ 13.3. Use the
+Makefile from the repository root:
+
+[source,bash]
+----
+make            # compile every program into ./bin
+make run        # compile, then run each program in order with banners
+make clean      # delete ./bin
+----
+
+Or compile one file with the `g++` line printed at the top of its source.
+
+[NOTE]
+====
+g++ 13's library does not ship `<print>` (it arrived in g++ 14), so the programs
+use `std::format` with `std::cout`. Everything else is standard C++23. Features are
+flagged by version in the docs: move semantics is C++11, fold expressions and
+`if constexpr` are C++17, concepts are C++20.
+====
+
+== Where to go next
+
+* Start here: link:01-value-categories.adoc[01. Value Categories].
+* Reference at any time: link:18-glossary.adoc[18. Glossary].

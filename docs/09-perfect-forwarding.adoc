@@ -1,0 +1,81 @@
+= 09. Perfect Forwarding and std::forward
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/09_perfect_forwarding` (source: `src/09_perfect_forwarding.cpp`).
+
+Perfect forwarding passes an argument *through* a wrapper function to another
+function while preserving its value category: an lvalue stays an lvalue, an rvalue
+stays an rvalue. No copy is forced, and movable things stay movable. It is the
+bridge from move semantics to variadic templates.
+
+== Two pieces working together
+
+. A *forwarding reference* parameter, `T&&` with deduced `T` (link:08-forwarding-references.adoc[doc 08]).
+. *`std::forward<T>`* on the way out, which restores the original value category.
+
+Why the second piece is needed: inside the wrapper, the parameter has a name, so it
+is an lvalue, even when an rvalue was passed. Passing it on as-is would force a copy.
+`std::forward<T>(x)` casts it back to an rvalue *only if* `T` says it originally was
+one.
+
+== std::forward is also just a cast
+
+The program implements it to show there is no magic:
+
+[source,cpp]
+----
+template <class T>
+constexpr T&& my_forward(std::remove_reference_t<T>& x) noexcept {
+    return static_cast<T&&>(x);   // reference collapsing decides lvalue vs rvalue
+}
+----
+
+When `T` is an lvalue reference, `T&&` collapses to an lvalue reference and the cast
+keeps it an lvalue. When `T` is a plain type, `T&&` is an rvalue reference and the
+cast produces an rvalue. The same reference-collapsing rule from doc 08 does the
+work.
+
+== What the program shows
+
+It compares a wrapper that forwards against one that does not:
+
+[cols="2,2", options="header"]
+|===
+| Wrapper | Result
+
+| `relay_bad(x)` (passes `x` directly) | always copies, even for rvalue arguments
+| `relay_good(x)` (passes `std::forward<T>(x)`) | copies lvalues, moves rvalues
+|===
+
+`relay_bad` loses the rvalue-ness because `x` is a named lvalue; `relay_good`
+restores it. The demo then builds a `make_unique`-style factory,
+`my_make_unique<Widget>(7, std::string("hi"))`, that forwards a whole pack of
+constructor arguments perfectly, previewing link:13-forwarding-packs.adoc[doc 13].
+
+== std::move versus std::forward
+
+[cols="1,2", options="header"]
+|===
+| Use | When
+
+| `std::move(x)`
+| You know you are done with `x` and want to unconditionally treat it as an rvalue.
+  Typical with a concrete type or a named rvalue-reference parameter.
+
+| `std::forward<T>(x)`
+| You have a forwarding reference `T&&` and want to preserve whatever category the
+  caller used. Almost always written `std::forward<T>` inside a template.
+|===
+
+The mnemonic: `std::move` is "always rvalue"; `std::forward` is "rvalue only if it
+originally was." Seeing `std::forward` outside a deduced-`T` template, or `std::move`
+on a forwarding reference, is almost always a mistake.
+
+== Where to go next
+
+* Next: link:10-parameter-packs.adoc[10. Parameter Packs], starting variadics.
+* Previous: link:08-forwarding-references.adoc[08. Forwarding References]
+* Reference: link:18-glossary.adoc[18. Glossary]

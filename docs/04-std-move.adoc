@@ -1,0 +1,67 @@
+= 04. std::move Is Only a Cast
+:toc: left
+:toclevels: 2
+:icons: font
+:sectnums:
+
+Run it: `bin/04_std_move_impl` (source: `src/04_std_move_impl.cpp`).
+
+This is the most misunderstood name in C++. `std::move` does not move anything. It
+is a cast: it takes an lvalue and returns it as an rvalue, so the next operation
+selects the move constructor or move assignment. The actual stealing happens there.
+
+== It is one line
+
+The program implements `std::move` to show there is no magic:
+
+[source,cpp]
+----
+template <class T>
+constexpr std::remove_reference_t<T>&& my_move(T&& x) noexcept {
+    return static_cast<std::remove_reference_t<T>&&>(x);
+}
+----
+
+`remove_reference_t` strips any reference from `T` so the result is a clean rvalue
+reference. The whole body is a `static_cast`. Read `std::move(x)` as "I am done with
+`x`; whoever takes this may steal from it."
+
+== The moved-from state
+
+After you move from an object, it is in a *valid but unspecified* state. You may
+assign it a new value or let it be destroyed, but you should not assume anything
+about its contents. For standard types it is usually empty; the program shows a
+moved-from `std::string` left with `size() == 0`, then safely reassigns it.
+
+[source,cpp]
+----
+std::string s = "hello";
+std::string t = std::move(s);   // t now owns the buffer
+// s is valid but unspecified (commonly empty). Do not read its value.
+s = "reused";                   // always fine: assigning a new value
+----
+
+== When NOT to use std::move
+
+* *On something you still need.* After `std::move(v)`, `v` is gutted; reading it
+  afterward is a bug.
+* *On a `const` object.* You cannot modify (and therefore cannot steal from) a
+  `const`, so `std::move` silently falls back to a copy. The program demonstrates
+  this: moving a `const std::string` leaves the original intact, because it copied.
+* *On a return statement.* `return std::move(local);` is an anti-pattern; it
+  disables copy elision and makes the code slower. See
+  link:07-copy-elision.adoc[doc 07].
+
+[IMPORTANT]
+====
+The mental model to keep: `std::move` is a *request*, not an *action*. It marks a
+value as movable. Whether anything is actually moved depends entirely on what
+receives it, a move constructor (moves), a copy constructor (copies, as with a
+`const` source), or copy elision (neither).
+====
+
+== Where to go next
+
+* Next: link:05-noexcept-and-containers.adoc[05. noexcept Moves and Containers].
+* Previous: link:03-rule-of-five.adoc[03. Rule of Zero, Three, and Five]
+* Reference: link:18-glossary.adoc[18. Glossary]
